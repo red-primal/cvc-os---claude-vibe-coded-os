@@ -1,4 +1,4 @@
-# CVC OS — v1.0.0-beta (Andijan)
+# CVC OS — v1.0.0-beta 
 
 **CVC** stands for **Claude Vide Coded**.
 A minimal, terminal-first Linux OS built on Debian, designed for developers and power users.
