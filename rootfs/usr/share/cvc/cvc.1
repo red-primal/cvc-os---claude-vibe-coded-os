@@ -1,0 +1,150 @@
+.TH CVC 1 "2026-03-30" "CVC OS 1.0.0-beta" "CVC OS User Commands"
+.SH NAME
+cvc \- CVC OS unified system management tool
+.SH SYNOPSIS
+.B cvc
+.I command
+[\fIoptions\fR]
+.SH DESCRIPTION
+.B cvc
+is the unified command-line interface for CVC OS system management.
+It provides a consistent interface for package management, system configuration,
+health monitoring, network management, user administration, and more.
+.SH COMMANDS
+.TP
+.B init
+Run the first-boot setup wizard. Configures hostname, timezone, locale, users, SSH, and security baseline.
+.TP
+.B update
+Perform a full system update: package upgrades, language runtime updates, and firmware updates via fwupd.
+.TP
+.B install \fI<package|group>\fR
+Install a package or a CVC meta-group. Meta-groups install curated sets of tools.
+.TP
+.B remove \fI<package>\fR
+Remove a package and its orphaned dependencies.
+.TP
+.B search \fI<term>\fR
+Search for packages matching the given term.
+.TP
+.B health
+Generate a comprehensive system health report covering CPU, memory, disk, services, network, and security posture.
+.TP
+.B info
+Display detailed system information.
+.TP
+.B config \fI<key> [value]\fR
+Configure system settings. Keys: hostname, timezone, locale, ntp, ssh-password-auth.
+.TP
+.B firewall \fI<action> [port] [proto]\fR
+Manage nftables firewall rules. Actions: status, allow, deny, reset, enable, disable.
+.TP
+.B service \fI<action> [name]\fR
+Manage systemd services. Actions: start, stop, restart, reload, enable, disable, status, list, failed.
+.TP
+.B user \fI<action> [username]\fR
+Manage user accounts. Actions: add, remove, list, passwd, sudo, info.
+.TP
+.B net \fI<action>\fR
+Network tools. Actions: status, test, ports, dns, myip, wifi, connect.
+.TP
+.B log \fI[flags]\fR
+View system logs via journald. Flags: --tail, --boot, --errors, --service=<name>.
+.TP
+.B version
+Display CVC OS version information.
+.TP
+.B help
+Display help information.
+.SH META-GROUPS
+CVC meta-groups install curated sets of packages:
+.TP
+.B base
+Core CLI utilities
+.TP
+.B dev-c
+C/C++ compiler, GDB, make, cmake, meson, valgrind
+.TP
+.B dev-python
+Python 3, pip, venv
+.TP
+.B dev-java
+OpenJDK 21, Maven, Gradle
+.TP
+.B dev-rust
+Rust toolchain via rustup
+.TP
+.B dev-go
+Go toolchain (latest stable)
+.TP
+.B dev-node
+Node.js LTS, npm
+.TP
+.B dev-full
+All language toolchains
+.TP
+.B net
+Network diagnostic tools
+.TP
+.B sec
+Security tools (AppArmor, fail2ban, lynis, gnupg)
+.TP
+.B srv
+Server software (nginx, postgresql, redis)
+.TP
+.B monitor
+System monitoring tools
+.TP
+.B shell
+Enhanced shell tools (fzf, bat, ripgrep, neovim)
+.TP
+.B containers
+Podman, buildah, skopeo
+.SH EXAMPLES
+.TP
+Install all C/C++ development tools:
+.B sudo cvc install dev-c
+.TP
+Open firewall port 8080 TCP:
+.B sudo cvc firewall allow 8080
+.TP
+Run first-boot wizard:
+.B sudo cvc init
+.TP
+View system health:
+.B cvc health
+.TP
+Set system timezone:
+.B sudo cvc config timezone Asia/Tashkent
+.TP
+Follow system logs:
+.B cvc log --tail
+.TP
+Check network connectivity:
+.B cvc net test
+.SH FILES
+.TP
+.I /etc/cvc-release
+CVC OS version information
+.TP
+.I /etc/cvc/
+CVC OS runtime configuration directory
+.TP
+.I /var/log/cvc-update.log
+cvc-update log file
+.TP
+.I /var/log/cvc-health.log
+cvc-health scheduled log file
+.TP
+.I /var/log/cvc-install.log
+Installation log
+.SH SEE ALSO
+.BR cvc-init (8),
+.BR cvc-health (8),
+.BR cvc-update (8),
+.BR systemctl (1),
+.BR nft (8)
+.SH AUTHOR
+CVC OS — Created by Isroiljon. Coded with Claude.
+.SH VERSION
+CVC OS 1.0.0-beta (Andijan)

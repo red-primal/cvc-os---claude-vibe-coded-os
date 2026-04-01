@@ -1,0 +1,11 @@
+[Unit]
+Description=CVC OS Weekly Health Check
+Documentation=man:cvc-health(8)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cvc-health
+StandardOutput=append:/var/log/cvc-health.log
+StandardError=append:/var/log/cvc-health.log
+Nice=19
+IOSchedulingClass=idle

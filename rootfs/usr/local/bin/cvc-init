@@ -1,0 +1,482 @@
+#!/bin/bash
+# CVC OS — First Boot Initialization Wizard
+# /usr/local/bin/cvc-init
+
+set -euo pipefail
+
+CVC_DONE_MARKER="/etc/cvc/.firstboot-done"
+CVC_CONFIG_DIR="/etc/cvc"
+CVC_RELEASE="/etc/cvc-release"
+[ -f "$CVC_RELEASE" ] && source "$CVC_RELEASE"
+
+# ── Colors & UI ───────────────────────────────────────────────────────────────
+R='\033[0;31m'; G='\033[0;32m'; Y='\033[1;33m'
+B='\033[0;34m'; C='\033[0;36m'; W='\033[1;37m'; DIM='\033[2m'; N='\033[0m'
+
+_banner() {
+  clear
+  echo -e ""
+  echo -e "${C}  ╔══════════════════════════════════════════════════════╗${N}"
+  echo -e "${C}  ║                                                      ║${N}"
+  echo -e "${C}  ║      CVC OS ${CVC_VERSION:-1.0} — First Boot Setup          ║${N}"
+  echo -e "${C}  ║      Welcome to ${CVC_CODENAME:-Andijan}                          ║${N}"
+  echo -e "${C}  ║                                                      ║${N}"
+  echo -e "${C}  ╚══════════════════════════════════════════════════════╝${N}"
+  echo -e ""
+}
+
+_step() {
+  echo -e "\n${B}━━━ Step $1: $2 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${N}\n"
+}
+
+_ok()   { echo -e "  ${G}✓${N} $*"; }
+_info() { echo -e "  ${B}→${N} $*"; }
+_warn() { echo -e "  ${Y}!${N} $*"; }
+_err()  { echo -e "  ${R}✗${N} $*" >&2; }
+
+_ask() {
+  local prompt="$1"; local default="${2:-}"
+  if [ -n "$default" ]; then
+    echo -ne "  ${W}${prompt}${N} ${DIM}[${default}]${N}: "
+  else
+    echo -ne "  ${W}${prompt}${N}: "
+  fi
+  read -r answer
+  echo "${answer:-$default}"
+}
+
+_ask_secret() {
+  local prompt="$1"
+  echo -ne "  ${W}${prompt}${N}: "
+  read -rs answer
+  echo ""
+  echo "$answer"
+}
+
+_confirm() {
+  local prompt="$1"; local default="${2:-n}"
+  echo -ne "  ${W}${prompt}${N} ${DIM}[y/N]${N}: "
+  read -r answer
+  answer="${answer:-$default}"
+  [[ "$answer" =~ ^[Yy]$ ]]
+}
+
+# ── Detect package manager ────────────────────────────────────────────────────
+_detect_pkgmgr() {
+  if command -v apt-get >/dev/null 2>&1; then echo "apt"
+  elif command -v dnf     >/dev/null 2>&1; then echo "dnf"
+  elif command -v pacman  >/dev/null 2>&1; then echo "pacman"
+  elif command -v zypper  >/dev/null 2>&1; then echo "zypper"
+  else echo "unknown"; fi
+}
+
+_pkg_install() {
+  local pkgmgr; pkgmgr=$(_detect_pkgmgr)
+  case "$pkgmgr" in
+    apt)    apt-get install -y "$@" ;;
+    dnf)    dnf install -y "$@" ;;
+    pacman) pacman -S --noconfirm "$@" ;;
+    zypper) zypper install -y "$@" ;;
+    *)      _err "Cannot auto-install: unknown package manager" ;;
+  esac
+}
+
+# ── Step 1: Hostname ──────────────────────────────────────────────────────────
+step_hostname() {
+  _step 1 "Hostname"
+  local current; current=$(hostname)
+  echo -e "  Current hostname: ${W}${current}${N}"
+  echo -e ""
+  local new_hostname
+  new_hostname=$(_ask "Enter new hostname (or press Enter to keep)" "$current")
+  if [ "$new_hostname" != "$current" ]; then
+    hostnamectl set-hostname "$new_hostname"
+    # Update /etc/hosts
+    sed -i "s/127.0.1.1.*/127.0.1.1\t${new_hostname}/" /etc/hosts 2>/dev/null || \
+      echo "127.0.1.1	${new_hostname}" >> /etc/hosts
+    _ok "Hostname set to: $new_hostname"
+  else
+    _info "Keeping hostname: $current"
+  fi
+}
+
+# ── Step 2: Timezone ──────────────────────────────────────────────────────────
+step_timezone() {
+  _step 2 "Timezone"
+  local current; current=$(timedatectl show --property=Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null || echo "UTC")
+  echo -e "  Current timezone: ${W}${current}${N}"
+  echo ""
+
+  if _confirm "Change timezone?"; then
+    echo -e "  ${DIM}Available zones: timedatectl list-timezones${N}"
+    echo -e "  ${DIM}Examples: Asia/Tashkent, Europe/London, America/New_York, UTC${N}"
+    echo ""
+    local tz
+    tz=$(_ask "Enter timezone" "$current")
+    if timedatectl set-timezone "$tz" 2>/dev/null; then
+      _ok "Timezone set to: $tz"
+    else
+      _err "Invalid timezone: $tz. Keeping $current"
+    fi
+  else
+    _info "Keeping timezone: $current"
+  fi
+
+  _info "Enabling NTP sync..."
+  timedatectl set-ntp true && _ok "NTP enabled"
+}
+
+# ── Step 3: Locale ────────────────────────────────────────────────────────────
+step_locale() {
+  _step 3 "Locale & Language"
+  local current; current=$(locale | grep LANG= | cut -d= -f2 | tr -d '"' || echo "en_US.UTF-8")
+  echo -e "  Current locale: ${W}${current}${N}"
+  echo ""
+
+  if _confirm "Change locale?"; then
+    echo -e "  ${DIM}Examples: en_US.UTF-8, uz_UZ.UTF-8, ru_RU.UTF-8${N}"
+    echo ""
+    local lc
+    lc=$(_ask "Enter locale" "$current")
+    if command -v locale-gen >/dev/null 2>&1; then
+      locale-gen "$lc" && update-locale LANG="$lc"
+      _ok "Locale set to: $lc"
+    else
+      localectl set-locale LANG="$lc" 2>/dev/null && _ok "Locale set to: $lc" || _warn "Could not set locale automatically"
+    fi
+  else
+    _info "Keeping locale: $current"
+  fi
+}
+
+# ── Step 4: User creation ─────────────────────────────────────────────────────
+step_user() {
+  _step 4 "Primary User Account"
+
+  echo -e "  It's recommended to use a non-root user for daily work."
+  echo ""
+
+  # List existing non-system users
+  local existing_users
+  existing_users=$(awk -F: '$3 >= 1000 && $3 < 65534 {print "  • "$1}' /etc/passwd)
+  if [ -n "$existing_users" ]; then
+    echo -e "  Existing users:\n$existing_users"
+    echo ""
+    if ! _confirm "Create another user?"; then
+      _info "Skipping user creation."
+      return 0
+    fi
+  fi
+
+  local username
+  username=$(_ask "Username")
+  [ -z "$username" ] && { _warn "No username entered. Skipping."; return 0; }
+
+  if id "$username" >/dev/null 2>&1; then
+    _warn "User '$username' already exists. Skipping creation."
+  else
+    useradd -m -s /bin/bash -c "" "$username"
+    _ok "User '$username' created."
+  fi
+
+  echo ""
+  echo -ne "  ${W}Password for ${username}${N}: "
+  passwd "$username"
+
+  if _confirm "Grant sudo privileges to $username?"; then
+    usermod -aG sudo "$username" 2>/dev/null || usermod -aG wheel "$username" 2>/dev/null
+    _ok "Sudo access granted to $username."
+  fi
+
+  # Copy CVC skel
+  cp -rn /etc/skel/. "/home/$username/" 2>/dev/null || true
+  chown -R "$username:$username" "/home/$username/" 2>/dev/null || true
+  _ok "Default config files copied to /home/$username/"
+}
+
+# ── Step 5: Network ───────────────────────────────────────────────────────────
+step_network() {
+  _step 5 "Network Configuration"
+
+  echo -e "  ${W}Current interfaces:${N}"
+  ip -brief addr show
+  echo ""
+
+  if command -v nmcli >/dev/null 2>&1; then
+    _ok "NetworkManager is active."
+
+    # Check if connected
+    if nmcli -t -f connectivity general | grep -q full; then
+      _ok "Internet: connected"
+    else
+      _warn "No internet connection detected."
+      echo ""
+      local wifi_devices
+      wifi_devices=$(nmcli -t -f DEVICE,TYPE device | grep wifi | cut -d: -f1)
+      if [ -n "$wifi_devices" ]; then
+        if _confirm "Configure WiFi?"; then
+          echo -e "  Scanning for networks..."
+          nmcli device wifi list
+          echo ""
+          local ssid
+          ssid=$(_ask "WiFi SSID")
+          if [ -n "$ssid" ]; then
+            echo -ne "  ${W}WiFi Password${N}: "
+            read -rs wifi_pass; echo ""
+            nmcli device wifi connect "$ssid" password "$wifi_pass" && _ok "Connected to $ssid" || _err "Failed to connect"
+          fi
+        fi
+      fi
+    fi
+  else
+    _warn "NetworkManager not found. Configure network manually via /etc/network/interfaces"
+  fi
+}
+
+# ── Step 6: SSH keys ──────────────────────────────────────────────────────────
+step_ssh() {
+  _step 6 "SSH Configuration"
+
+  echo -e "  SSH server status: $(systemctl is-active sshd 2>/dev/null || systemctl is-active ssh 2>/dev/null || echo 'not running')"
+  echo ""
+
+  # Enable SSH if not running
+  if ! systemctl is-active --quiet sshd 2>/dev/null && ! systemctl is-active --quiet ssh 2>/dev/null; then
+    if _confirm "Enable SSH server?"; then
+      systemctl enable --now sshd 2>/dev/null || systemctl enable --now ssh 2>/dev/null
+      _ok "SSH server enabled."
+    fi
+  else
+    _ok "SSH server is running."
+  fi
+
+  echo ""
+
+  # SSH key import
+  if _confirm "Import SSH public key for root login?"; then
+    echo -e "  ${DIM}Paste your public key (ssh-ed25519 ... or ssh-rsa ...) then press Enter:${N}"
+    echo -ne "  "
+    read -r pubkey
+    if [ -n "$pubkey" ]; then
+      mkdir -p /root/.ssh
+      chmod 700 /root/.ssh
+      echo "$pubkey" >> /root/.ssh/authorized_keys
+      chmod 600 /root/.ssh/authorized_keys
+      _ok "SSH key added to /root/.ssh/authorized_keys"
+    fi
+  fi
+
+  # Warn about password auth
+  if grep -q "^PasswordAuthentication yes" /etc/ssh/sshd_config 2>/dev/null; then
+    _warn "SSH password authentication is enabled. Consider disabling it:"
+    echo -e "  ${DIM}cvc config ssh-password-auth off${N}"
+  fi
+}
+
+# ── Step 7: Security baseline ─────────────────────────────────────────────────
+step_security() {
+  _step 7 "Security Baseline"
+
+  _info "Applying kernel hardening parameters..."
+  sysctl --system --quiet 2>/dev/null && _ok "Kernel parameters applied" || _warn "Could not apply sysctl params"
+
+  _info "Enabling firewall..."
+  if systemctl enable --now nftables 2>/dev/null; then
+    _ok "nftables firewall enabled."
+  else
+    _warn "Could not enable nftables. Install with: apt install nftables"
+  fi
+
+  if command -v apparmor_status >/dev/null 2>&1; then
+    if systemctl enable --now apparmor 2>/dev/null; then
+      _ok "AppArmor enabled."
+    fi
+  else
+    _warn "AppArmor not found — install with: cvc install apparmor"
+  fi
+
+  # Disable root login via console if user was created
+  if awk -F: '$3 >= 1000 && $3 < 65534' /etc/passwd | grep -q .; then
+    _info "Non-root user detected — root console login can be restricted."
+    _info "(To restrict: remove root from /etc/securetty)"
+  fi
+
+  _ok "Security baseline applied."
+}
+
+# ── Step 8: Core packages ─────────────────────────────────────────────────────
+step_packages() {
+  _step 8 "Core Package Installation"
+
+  echo -e "  Package manager: ${W}$(_detect_pkgmgr)${N}"
+  echo ""
+
+  local CORE_PACKAGES=(
+    vim nano tmux git curl wget rsync
+    htop btop tree jq
+    bash-completion man-db
+    nftables openssh-server openssh-client
+    ufw fail2ban
+    zip unzip tar gzip bzip2 xz-utils
+    net-tools iproute2 dnsutils iputils-ping
+    lsof strace file
+  )
+
+  echo -e "  Core packages to install:"
+  for p in "${CORE_PACKAGES[@]}"; do
+    echo -e "    ${DIM}• $p${N}"
+  done
+  echo ""
+
+  if _confirm "Install core packages now? (recommended)"; then
+    local pkgmgr; pkgmgr=$(_detect_pkgmgr)
+    _info "Updating package index..."
+    case "$pkgmgr" in
+      apt)    apt-get update -qq ;;
+      dnf)    dnf check-update -q || true ;;
+      pacman) pacman -Sy ;;
+    esac
+    _info "Installing packages..."
+    _pkg_install "${CORE_PACKAGES[@]}" 2>&1 | grep -E "(installed|upgraded|error|failed)" || true
+    _ok "Core packages installed."
+  else
+    _info "Skipped. Install later with: cvc install <package>"
+  fi
+}
+
+# ── Step 9: Dev tools (optional) ─────────────────────────────────────────────
+step_devtools() {
+  _step 9 "Developer Tools (Optional)"
+
+  echo -e "  Select dev tools to install:"
+  echo ""
+
+  local install_c=false install_python=false install_node=false
+  local install_rust=false install_go=false install_java=false
+
+  _confirm "Install C/C++ tools (gcc, g++, gdb, make, cmake)?"       && install_c=true      || true
+  _confirm "Install Python 3 (python3, pip, venv)?"                   && install_python=true || true
+  _confirm "Install Node.js LTS (node, npm)?"                         && install_node=true   || true
+  _confirm "Install Rust (via rustup)?"                                && install_rust=true   || true
+  _confirm "Install Go toolchain?"                                     && install_go=true     || true
+  _confirm "Install Java (OpenJDK 21)?"                                && install_java=true   || true
+
+  local to_install=()
+
+  $install_c      && to_install+=(gcc g++ gdb make cmake meson ninja-build binutils valgrind)
+  $install_python && to_install+=(python3 python3-pip python3-venv python3-dev ipython3)
+  $install_java   && to_install+=(default-jdk maven)
+
+  if [ "${#to_install[@]}" -gt 0 ]; then
+    _info "Installing: ${to_install[*]}"
+    _pkg_install "${to_install[@]}" 2>&1 | grep -E "(installed|upgraded|error)" || true
+    _ok "Selected tools installed."
+  fi
+
+  if $install_node; then
+    _info "Installing Node.js LTS..."
+    if command -v curl >/dev/null 2>&1; then
+      curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - 2>/dev/null && \
+        _pkg_install nodejs && _ok "Node.js installed." || _warn "Could not install Node.js automatically"
+    fi
+  fi
+
+  if $install_rust; then
+    _info "Installing Rust via rustup..."
+    if command -v curl >/dev/null 2>&1; then
+      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet 2>/dev/null && \
+        _ok "Rust installed via rustup." || _warn "Could not install Rust"
+    fi
+  fi
+
+  if $install_go; then
+    _info "Installing Go toolchain..."
+    local go_ver="1.22.0"
+    local go_arch="amd64"
+    [ "$(uname -m)" = "aarch64" ] && go_arch="arm64"
+    local go_tar="go${go_ver}.linux-${go_arch}.tar.gz"
+    if curl -fsSL "https://go.dev/dl/$go_tar" -o "/tmp/$go_tar" 2>/dev/null; then
+      rm -rf /usr/local/go
+      tar -C /usr/local -xzf "/tmp/$go_tar"
+      rm "/tmp/$go_tar"
+      _ok "Go ${go_ver} installed to /usr/local/go"
+    else
+      _warn "Could not download Go. Install manually from https://go.dev/dl/"
+    fi
+  fi
+}
+
+# ── Step 10: Final summary ────────────────────────────────────────────────────
+step_summary() {
+  echo ""
+  echo -e "${C}  ╔══════════════════════════════════════════════════════╗${N}"
+  echo -e "${C}  ║         CVC OS Setup Complete!                       ║${N}"
+  echo -e "${C}  ╚══════════════════════════════════════════════════════╝${N}"
+  echo ""
+  echo -e "  ${W}System summary:${N}"
+  echo -e "  Hostname:  $(hostname)"
+  echo -e "  Timezone:  $(timedatectl show --property=Timezone --value 2>/dev/null || echo 'unknown')"
+  echo -e "  IP:        $(ip -4 addr show scope global | grep inet | head -1 | awk '{print $2}' | cut -d/ -f1 || echo 'none')"
+  echo -e "  Kernel:    $(uname -r)"
+  echo ""
+  echo -e "  ${W}Useful commands:${N}"
+  echo -e "  ${DIM}cvc help${N}           — show all cvc commands"
+  echo -e "  ${DIM}cvc health${N}         — system health report"
+  echo -e "  ${DIM}cvc update${N}         — update everything"
+  echo -e "  ${DIM}cvc install <pkg>${N}  — install a package"
+  echo -e "  ${DIM}cvc firewall status${N} — view firewall rules"
+  echo ""
+
+  # Mark firstboot as done
+  mkdir -p "$CVC_CONFIG_DIR"
+  touch "$CVC_DONE_MARKER"
+
+  if _confirm "Reboot now to apply all changes?"; then
+    _info "Rebooting in 3 seconds..."
+    sleep 3
+    reboot
+  else
+    _ok "Done! Changes will be fully applied after next reboot."
+  fi
+}
+
+# ── Main ──────────────────────────────────────────────────────────────────────
+main() {
+  # Handle --auto-if-configured flag (for systemd service)
+  if [[ "${1:-}" == "--auto-if-configured" ]]; then
+    [ -f "$CVC_DONE_MARKER" ] && exit 0
+    # Fall through to interactive wizard
+  fi
+
+  # Must run as root
+  if [ "$EUID" -ne 0 ]; then
+    echo -e "${R}Error:${N} cvc-init must be run as root."
+    echo -e "Try: ${W}sudo cvc init${N}"
+    exit 1
+  fi
+
+  _banner
+
+  echo -e "  This wizard will configure your CVC OS installation."
+  echo -e "  Press ${W}Enter${N} to accept defaults or type a new value."
+  echo -e "  You can re-run this anytime with: ${W}sudo cvc init${N}"
+  echo ""
+
+  if _confirm "Start configuration wizard?"; then
+    step_hostname
+    step_timezone
+    step_locale
+    step_user
+    step_network
+    step_ssh
+    step_security
+    step_packages
+    step_devtools
+    step_summary
+  else
+    echo -e "  ${Y}Setup cancelled.${N} Run 'sudo cvc init' anytime to configure."
+    exit 0
+  fi
+}
+
+main "$@"

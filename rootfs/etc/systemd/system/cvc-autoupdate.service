@@ -1,0 +1,15 @@
+[Unit]
+Description=CVC OS Automatic Update
+Documentation=man:cvc-update(8)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cvc-update --auto
+StandardOutput=append:/var/log/cvc-update.log
+StandardError=append:/var/log/cvc-update.log
+Nice=19
+IOSchedulingClass=idle
+# Automatically answer yes to all prompts
+Environment=CVC_AUTO=1

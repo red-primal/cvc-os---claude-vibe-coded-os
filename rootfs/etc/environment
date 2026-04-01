@@ -1,0 +1,9 @@
+PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/go/bin"
+EDITOR=vim
+VISUAL=vim
+PAGER=less
+LESS="-R --quit-if-one-screen --no-init"
+LANG=en_US.UTF-8
+LC_ALL=en_US.UTF-8
+TERM=xterm-256color
+GOPATH=/root/go

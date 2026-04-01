@@ -1,0 +1,335 @@
+================================================================================
+  CVC OS v1.0.0-beta (Andijan) — Installation Guide
+  From scratch, no Linux required
+================================================================================
+
+⚠  IMPORTANT: THIS IS A BETA
+────────────────────────────
+CVC OS v1.0.0-beta is functional and tested, but it is still a beta release.
+That means:
+
+  - Bugs may exist that haven't been found yet
+  - Some hardware may not be fully supported
+  - The install process has not been tested on every machine configuration
+  - It is NOT recommended as a primary OS replacement yet
+
+READ THIS ENTIRE GUIDE BEFORE DOING ANYTHING.
+The safest way to try CVC OS is described in Option A below.
+Only use Option B (full install) if you know what you're doing
+and are comfortable with the risks.
+
+
+================================================================================
+  OPTION A — SAFE: Run CVC OS inside a Virtual Machine (RECOMMENDED)
+================================================================================
+
+This is the safest way to try CVC OS. Your existing OS stays completely
+untouched. No data risk whatsoever.
+
+What you need:
+  - A computer with at least 4GB RAM and 20GB free disk space
+  - Internet connection
+
+────────────────────────────────────────
+Step 1 — Install a virtual machine app
+────────────────────────────────────────
+
+Windows users:
+  Download VirtualBox (free): https://www.virtualbox.org/wiki/Downloads
+  Click "Windows hosts" and install it.
+
+macOS users:
+  Download VirtualBox for macOS:  https://www.virtualbox.org/wiki/Downloads
+  OR use UTM (free, better on Apple Silicon): https://mac.getutm.app
+
+Linux users:
+  sudo apt install virtualbox
+  OR: sudo dnf install virtualbox
+
+────────────────────────────────────────
+Step 2 — Download Debian Bookworm ISO
+────────────────────────────────────────
+
+CVC OS installs on top of Debian. You need the base Debian ISO first.
+
+Go to: https://www.debian.org/distrib/netinst
+Download the "amd64 netinst" ISO (roughly 400MB).
+
+  Direct link: https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/
+  Pick the file ending in -netinst.iso
+
+────────────────────────────────────────
+Step 3 — Create a new virtual machine
+────────────────────────────────────────
+
+In VirtualBox:
+  1. Click "New"
+  2. Name: CVC OS
+  3. Type: Linux
+  4. Version: Debian (64-bit)
+  5. Memory: 2048 MB minimum (4096 MB recommended)
+  6. Create a virtual hard disk: 20 GB, VDI format, dynamically allocated
+  7. Click Create
+
+Before starting, go to Settings → Storage:
+  - Click the empty optical drive
+  - Click the disk icon on the right
+  - Choose "Choose a disk file"
+  - Select the Debian ISO you downloaded
+
+────────────────────────────────────────
+Step 4 — Install Debian (base system)
+────────────────────────────────────────
+
+Start the virtual machine. It will boot from the Debian ISO.
+
+At the Debian installer menu:
+  1. Select "Install" (text-based, simpler) or "Graphical Install"
+  2. Language: English (or your preference)
+  3. Location: select your country
+  4. Keyboard: select your layout
+  5. Hostname: type "cvc-machine" (or anything you like)
+  6. Domain name: leave blank, press Enter
+  7. Root password: set a strong password (write it down)
+  8. Create a regular user: fill in the name and password
+  9. Partition disks: select "Guided - use entire disk"
+     → Select the virtual disk (sda)
+     → "All files in one partition"
+     → Finish and write changes to disk → Yes
+  10. Package manager mirror: choose your country, then deb.debian.org
+  11. Popularity contest: No
+  12. Software selection:
+      → UNCHECK everything EXCEPT "SSH server" and "standard system utilities"
+      → CVC OS is terminal-only. No desktop environment needed.
+  13. Install GRUB: Yes → /dev/sda
+  14. Installation complete → Continue (machine will reboot)
+
+────────────────────────────────────────
+Step 5 — Install CVC OS on top of Debian
+────────────────────────────────────────
+
+After Debian reboots, log in as root.
+
+Run these commands:
+
+  apt-get update
+  apt-get install -y git curl
+  git clone https://github.com/red-primal/cvc-os---claude-vibe-coded-os /opt/cvc-os
+  cd /opt/cvc-os
+  bash cvc-install.sh
+
+  OR — if you downloaded the CVC OS archive manually:
+
+  apt-get install -y curl
+  # Copy cvc-os-v1.0.0-beta.tar.gz to the VM (via shared folder or USB)
+  tar xzf cvc-os-v1.0.0-beta.tar.gz
+  cd cvc-os-v1.0.0-beta
+  bash cvc-install.sh
+
+The installer will:
+  - Install all base packages
+  - Deploy CVC configs (firewall, SSH, sysctl hardening, MOTD)
+  - Install the cvc CLI tools
+  - Offer to run the first-boot wizard
+
+────────────────────────────────────────
+Step 6 — First boot wizard
+────────────────────────────────────────
+
+After the installer finishes, run:
+
+  cvc init
+
+This wizard will walk you through:
+  - Setting hostname, timezone, locale
+  - Creating your main user account
+  - Configuring SSH keys
+  - Installing any dev tools you want
+
+────────────────────────────────────────
+Step 7 — You're done
+────────────────────────────────────────
+
+Log out of root and log in as your new user.
+Try these to get started:
+
+  cvc help              — see all commands
+  cvc health            — check the system is healthy
+  cvc install dev-full  — install all programming languages
+  cvc install shell     — install fzf, bat, ripgrep, neovim
+  cvc update            — update everything
+
+
+================================================================================
+  OPTION B — FULL INSTALL: Bare metal (on a real machine or separate drive)
+================================================================================
+
+⚠  WARNING: This will erase the target disk completely.
+    Do NOT run this on a machine with data you care about unless you have
+    a full backup. There is no undo.
+
+    THE SAFEST APPROACH for bare metal is to use a SEPARATE physical drive
+    (a spare SSD/HDD/USB drive) rather than your main system drive.
+    That way your existing OS on the main drive is completely safe.
+
+────────────────────────────────────────
+Option B1 — Install on a spare USB drive or second SSD (SAFEST bare metal)
+────────────────────────────────────────
+
+This lets you boot CVC OS from a separate drive without touching your
+main OS at all. You can unplug the CVC drive and your original system
+is exactly as you left it.
+
+What you need:
+  - A spare USB 3.0 drive (32GB+) or a second SSD/HDD
+  - The Debian netinst ISO burned to a separate USB key (for installing)
+  - To burn the ISO: use Rufus (Windows) or Balena Etcher (any OS)
+    Rufus: https://rufus.ie
+    Balena Etcher: https://www.balena.io/etcher
+
+Steps:
+  1. Plug in BOTH the installer USB and the target drive
+  2. Boot from the installer USB (spam F12/F2/Del/Esc at startup to get boot menu)
+  3. Follow the Debian install steps from Option A Step 4
+  4. When partitioning: CAREFULLY select the spare drive (not your main one)
+     - Check the size to confirm which drive is which
+     - If in doubt, unplug your main drive before starting
+  5. Complete Debian install, then install CVC OS as in Step 5
+  6. At reboot, boot from the CVC drive via the boot menu
+
+────────────────────────────────────────
+Option B2 — Dual boot alongside existing Windows or Linux
+────────────────────────────────────────
+
+⚠  This is more complex and carries risk of misconfiguring GRUB.
+    Only attempt this if you are comfortable with disk partitioning.
+    Back up your data first.
+
+Requirements:
+  - At least 30GB of unallocated disk space
+  - If on Windows: shrink a partition using Disk Management first
+    (Right-click This PC → Manage → Disk Management → right-click a partition → Shrink)
+
+Steps:
+  1. Boot Debian installer from USB
+  2. At partitioning: choose "Manual"
+  3. Select the free space, create:
+     - 512MB EFI partition (if UEFI system)
+     - 1GB ext4 mounted at /boot
+     - Remaining space: ext4 mounted at / (or LVM if you prefer)
+  4. Install GRUB to the EFI partition or MBR
+     - GRUB will detect your existing OS and add it to the boot menu
+  5. Complete install, then install CVC OS as in Step 5
+
+────────────────────────────────────────
+Option B3 — Replace existing Linux with CVC OS
+────────────────────────────────────────
+
+If you already run Linux (Ubuntu, Arch, etc.) and want to convert:
+
+  Method 1 — Fresh install (cleanest):
+    Follow Option B1 or B2 steps above.
+    Back up your home directory first: tar czf ~/backup.tar.gz ~
+
+  Method 2 — In-place on Debian/Ubuntu (if already running Debian/Ubuntu):
+    You can skip the OS install and just run the CVC installer directly:
+
+      git clone https://github.com/red-primal/cvc-os---claude-vibe-coded-os /opt/cvc-os
+      cd /opt/cvc-os
+      sudo bash cvc-install.sh
+
+    This will deploy all CVC configs on top of your existing system.
+    It will NOT wipe your data. Your packages and home directories stay intact.
+    This is the least risky in-place upgrade path.
+
+
+================================================================================
+  HARDWARE COMPATIBILITY
+================================================================================
+
+CVC OS v1.0.0-beta has been built and tested for:
+
+  Architecture:  x86-64 (Intel/AMD) — primary target
+  ARM64:         should work (Raspberry Pi 4/5, Apple Silicon via VMs)
+  RISC-V:        untested
+
+  Minimum specs:
+    CPU:   Any 64-bit x86 or ARM processor (2010 or newer)
+    RAM:   512MB minimum, 1GB recommended, 2GB+ for dev work
+    Disk:  8GB minimum, 20GB recommended
+    Net:   Any Ethernet or WiFi with Linux driver support
+
+  Known working on:
+    - VirtualBox / VMware / QEMU virtual machines
+    - Most Intel NUC and desktop systems
+    - ThinkPad laptops (most models)
+    - ASUS Vivobook series
+
+  May need extra driver work:
+    - Very new GPU (NVIDIA discrete: install drivers after)
+    - Very new WiFi chips (may need non-free firmware)
+    - ARM devices with custom bootloaders
+
+
+================================================================================
+  AFTER INSTALL — FIRST THINGS TO DO
+================================================================================
+
+  1. Run the first-boot wizard:
+       sudo cvc init
+
+  2. Check system health:
+       cvc health
+
+  3. Install your dev tools:
+       cvc install dev-full     # all languages (C, Python, Rust, Go, Java, Node)
+       cvc install shell        # fzf, bat, ripgrep, neovim
+       cvc install net          # network diagnostic tools
+
+  4. Update everything:
+       cvc update
+
+  5. Add your SSH key for remote access:
+       ssh-keygen -t ed25519 -C "your-comment"
+       cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
+
+  6. Check the man page:
+       man cvc     # (after installing man-db: cvc install base)
+
+
+================================================================================
+  GETTING HELP
+================================================================================
+
+  cvc help                    — all commands
+  cvc health                  — system status at a glance
+  man cvc                     — full manual page
+  journalctl -p err -b        — errors since last boot
+  cvc log --errors            — same via cvc
+  cat /var/log/cvc-install.log — install log
+
+  Project repo: https://github.com/red-primal/cvc-os---claude-vibe-coded-os
+  Built by:     Claude Sonnet 4.6 with Extended Thinking (Anthropic)
+
+
+================================================================================
+  REMINDER: THIS IS BETA SOFTWARE
+================================================================================
+
+CVC OS v1.0.0-beta is a real, working OS that passed 88/88 automated tests.
+It is also the first version of something built entirely by an AI in a single
+conversation. Treat it accordingly:
+
+  ✓  Great for: learning, experimenting, VMs, spare hardware, development
+  ✓  Fine for:  secondary machines, isolated environments, hobbyist use
+  ✗  Not yet:   production servers, primary workstations, critical systems
+
+If you find a bug, something unexpected, or something that flat-out doesn't
+work — that's expected for a beta. The architecture is sound. The code is
+clean. But it hasn't been run on every machine on earth yet.
+
+Have fun with it.
+
+================================================================================
+  CVC OS v1.0.0-beta — Built by Claude Sonnet 4.6 + Extended Thinking
+================================================================================

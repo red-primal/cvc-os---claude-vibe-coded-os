@@ -1,0 +1,118 @@
+#!/bin/bash
+# CVC OS — Bash completion for the `cvc` command
+# /etc/bash_completion.d/cvc
+
+_cvc_complete() {
+  local cur prev words cword
+  _init_completion || return
+
+  local top_commands="init update install remove search health info config firewall service user net log version help"
+
+  local install_groups="base dev-c dev-python dev-java dev-rust dev-go dev-node dev-full net sec srv monitor shell containers archive docs"
+
+  local config_keys="hostname timezone locale ntp ssh-password-auth list"
+
+  local firewall_actions="status allow deny reset enable disable"
+
+  local service_actions="start stop restart reload enable disable status list failed"
+
+  local user_actions="add remove list passwd sudo info"
+
+  local net_actions="status test ports dns myip wifi connect"
+
+  local log_flags="--tail --boot --errors"
+
+  # Complete top-level command
+  if [[ $cword -eq 1 ]]; then
+    COMPREPLY=( $(compgen -W "$top_commands" -- "$cur") )
+    return 0
+  fi
+
+  local cmd="${words[1]}"
+
+  case "$cmd" in
+    install|i)
+      # Complete with group names + available packages
+      local pkgs=""
+      if command -v apt-cache >/dev/null 2>&1 && [[ -n "$cur" && ${#cur} -ge 2 ]]; then
+        pkgs=$(apt-cache pkgnames "$cur" 2>/dev/null | head -30 | tr '\n' ' ')
+      fi
+      COMPREPLY=( $(compgen -W "$install_groups $pkgs" -- "$cur") )
+      ;;
+    remove|rm|r)
+      # Complete with installed packages
+      local installed=""
+      if command -v dpkg >/dev/null 2>&1; then
+        installed=$(dpkg -l 2>/dev/null | awk '/^ii/ {print $2}' | grep "^${cur}" | head -30 | tr '\n' ' ')
+      elif command -v pacman >/dev/null 2>&1; then
+        installed=$(pacman -Qq 2>/dev/null | grep "^${cur}" | head -30 | tr '\n' ' ')
+      fi
+      COMPREPLY=( $(compgen -W "$installed" -- "$cur") )
+      ;;
+    search|s)
+      # No specific completions — free text
+      return 0
+      ;;
+    config|cfg)
+      if [[ $cword -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "$config_keys" -- "$cur") )
+      elif [[ $cword -eq 3 ]]; then
+        case "${words[2]}" in
+          timezone)
+            local tzs=$(timedatectl list-timezones 2>/dev/null | grep "^${cur}" | head -30 | tr '\n' ' ')
+            COMPREPLY=( $(compgen -W "$tzs" -- "$cur") )
+            ;;
+          ssh-password-auth)
+            COMPREPLY=( $(compgen -W "on off" -- "$cur") )
+            ;;
+          locale)
+            local locales=$(locale -a 2>/dev/null | grep "^${cur}" | head -20 | tr '\n' ' ')
+            COMPREPLY=( $(compgen -W "$locales" -- "$cur") )
+            ;;
+        esac
+      fi
+      ;;
+    firewall|fw)
+      if [[ $cword -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "$firewall_actions" -- "$cur") )
+      elif [[ $cword -eq 3 && "${words[2]}" =~ ^(allow|deny)$ ]]; then
+        # Common ports
+        COMPREPLY=( $(compgen -W "80 443 8080 8443 3000 3306 5432 6379 27017 22 21 25 53 110 143 465 587 993 995" -- "$cur") )
+      elif [[ $cword -eq 4 && "${words[2]}" =~ ^(allow|deny)$ ]]; then
+        COMPREPLY=( $(compgen -W "tcp udp" -- "$cur") )
+      fi
+      ;;
+    service|svc)
+      if [[ $cword -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "$service_actions" -- "$cur") )
+      elif [[ $cword -eq 3 && "${words[2]}" != "list" && "${words[2]}" != "failed" ]]; then
+        # Complete with systemd unit names
+        local units=$(systemctl list-units --type=service --no-legend --no-pager 2>/dev/null | awk '{print $1}' | sed 's/\.service$//' | grep "^${cur}" | head -30 | tr '\n' ' ')
+        COMPREPLY=( $(compgen -W "$units" -- "$cur") )
+      fi
+      ;;
+    user|usr)
+      if [[ $cword -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "$user_actions" -- "$cur") )
+      elif [[ $cword -eq 3 && "${words[2]}" != "add" && "${words[2]}" != "list" ]]; then
+        local users=$(awk -F: '$3 >= 1000 && $3 < 65534 {print $1}' /etc/passwd | grep "^${cur}" | tr '\n' ' ')
+        COMPREPLY=( $(compgen -W "$users" -- "$cur") )
+      fi
+      ;;
+    net|network)
+      if [[ $cword -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "$net_actions" -- "$cur") )
+      fi
+      ;;
+    log|logs)
+      COMPREPLY=( $(compgen -W "$log_flags" -- "$cur") )
+      ;;
+    health|update|version|info|init|help)
+      # No further completions
+      ;;
+  esac
+
+  return 0
+}
+
+complete -F _cvc_complete cvc

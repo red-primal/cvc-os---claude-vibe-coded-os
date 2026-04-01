@@ -1,0 +1,69 @@
+## CVC OS — auditd rules
+## /etc/audit/rules.d/cvc-audit.rules
+## Applied via: augenrules --load
+
+# ── Remove all existing rules ─────────────────────────────────────────────────
+-D
+
+# ── Set buffer size ───────────────────────────────────────────────────────────
+-b 8192
+
+# ── Failure mode: 1=printk, 2=panic ──────────────────────────────────────────
+-f 1
+
+# ── Authentication & privilege escalation ────────────────────────────────────
+-w /etc/sudoers          -p wa -k privilege_escalation
+-w /etc/sudoers.d/       -p wa -k privilege_escalation
+-w /bin/su               -p x  -k privilege_escalation
+-w /usr/bin/sudo         -p x  -k privilege_escalation
+-w /usr/bin/pkexec       -p x  -k privilege_escalation
+
+# ── User/group management ─────────────────────────────────────────────────────
+-w /etc/passwd           -p wa -k identity
+-w /etc/shadow           -p wa -k identity
+-w /etc/group            -p wa -k identity
+-w /etc/gshadow          -p wa -k identity
+-w /etc/security/opasswd -p wa -k identity
+
+# ── Login tracking ────────────────────────────────────────────────────────────
+-w /var/log/lastlog      -p wa -k logins
+-w /var/run/faillock/    -p wa -k logins
+-w /var/log/tallylog     -p wa -k logins
+
+# ── SSH ───────────────────────────────────────────────────────────────────────
+-w /etc/ssh/sshd_config  -p wa -k sshd_config
+-w /root/.ssh/           -p wa -k root_ssh
+
+# ── CVC config ────────────────────────────────────────────────────────────────
+-w /etc/cvc/             -p wa -k cvc_config
+-w /etc/nftables.conf    -p wa -k firewall
+-w /etc/sysctl.d/        -p wa -k sysctl
+
+# ── Time changes ─────────────────────────────────────────────────────────────
+-a always,exit -F arch=b64 -S adjtimex -S settimeofday -k time_change
+-a always,exit -F arch=b32 -S adjtimex -S settimeofday -S stime -k time_change
+-a always,exit -F arch=b64 -S clock_settime -k time_change
+-w /etc/localtime        -p wa -k time_change
+
+# ── System locale ─────────────────────────────────────────────────────────────
+-a always,exit -F arch=b64 -S sethostname -S setdomainname -k system_locale
+-w /etc/issue            -p wa -k system_locale
+-w /etc/issue.net        -p wa -k system_locale
+-w /etc/hosts            -p wa -k system_locale
+-w /etc/hostname         -p wa -k system_locale
+
+# ── Kernel modules ────────────────────────────────────────────────────────────
+-w /sbin/insmod          -p x  -k modules
+-w /sbin/rmmod           -p x  -k modules
+-w /sbin/modprobe        -p x  -k modules
+-a always,exit -F arch=b64 -S init_module -S delete_module -k modules
+
+# ── Unauthorized file access ──────────────────────────────────────────────────
+-a always,exit -F arch=b64 -S creat -S open -S openat -S truncate -S ftruncate \
+   -F exit=-EACCES -F auid>=1000 -F auid!=4294967295 -k access
+-a always,exit -F arch=b64 -S creat -S open -S openat -S truncate -S ftruncate \
+   -F exit=-EPERM  -F auid>=1000 -F auid!=4294967295 -k access
+
+# ── Make rules immutable (must reboot to change after this) ──────────────────
+# Uncomment for production hardening:
+# -e 2

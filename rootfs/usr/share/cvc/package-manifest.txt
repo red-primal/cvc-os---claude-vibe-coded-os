@@ -1,0 +1,199 @@
+# CVC OS v1.0.0-beta — Package Manifest
+# Format: package_name  # description
+# Used by the installer to validate and track what's installed
+
+# ── Kernel & Boot ─────────────────────────────────────────────────────────────
+linux-image-amd64           # Linux kernel (amd64, LTS preferred)
+linux-headers-amd64         # Kernel headers for module building
+grub-efi-amd64              # GRUB EFI bootloader
+grub-pc                     # GRUB legacy BIOS bootloader
+initramfs-tools             # Initramfs builder
+efibootmgr                  # EFI boot entry management
+os-prober                   # Detect other OSes for GRUB
+
+# ── Init & Core ───────────────────────────────────────────────────────────────
+systemd                     # Init system
+systemd-resolved            # DNS resolver
+systemd-timesyncd           # NTP client (supplemented by chrony)
+dbus                        # IPC message bus
+udev                        # Device manager
+policykit-1                 # Privilege escalation framework
+acpid                       # ACPI event handler
+upower                      # Power management info
+
+# ── Filesystem ────────────────────────────────────────────────────────────────
+e2fsprogs                   # ext2/3/4 filesystem tools
+parted                      # Partition editor
+fdisk                       # Partition editor (classic)
+gdisk                       # GPT partition editor
+lvm2                        # Logical volume management
+cryptsetup                  # LUKS encryption
+btrfs-progs                 # Btrfs tools
+xfsprogs                    # XFS tools
+dosfstools                  # FAT filesystem tools
+exfatprogs                  # exFAT tools
+ntfs-3g                     # NTFS support
+fuse3                       # FUSE filesystem support
+smartmontools               # S.M.A.R.T. disk health monitoring
+
+# ── Networking ───────────────────────────────────────────────────────────────
+network-manager             # Connection manager
+iproute2                    # ip, tc, ss commands
+iputils-ping                # ping, ping6
+net-tools                   # ifconfig, netstat (legacy)
+dnsutils                    # dig, nslookup, host
+wireless-tools              # iwconfig, iwlist
+wpasupplicant               # WPA/WPA2 WiFi
+nftables                    # Modern firewall framework
+wireguard-tools             # WireGuard VPN
+openssh-server              # SSH server
+openssh-client              # SSH client
+curl                        # HTTP/HTTPS/FTP client
+wget                        # HTTP/HTTPS downloader
+rsync                       # Remote file sync
+rclone                      # Cloud storage sync
+nmap                        # Port scanner
+tcpdump                     # Packet capture
+iperf3                      # Network bandwidth testing
+mtr-tiny                    # Traceroute + ping
+whois                       # WHOIS queries
+netcat-openbsd              # TCP/UDP swiss army knife
+socat                       # Advanced netcat
+ethtool                     # NIC settings
+
+# ── Security ─────────────────────────────────────────────────────────────────
+apparmor                    # Mandatory access control
+apparmor-utils              # AppArmor management tools
+fail2ban                    # Brute force protection
+auditd                      # System audit daemon
+audispd-plugins             # Audit dispatcher plugins
+gnupg2                      # GNU Privacy Guard
+openssl                     # TLS toolkit
+libpam-pwquality            # Password quality enforcement
+libpam-faillock             # Account lockout on failure
+libpam-google-authenticator # TOTP 2FA (optional)
+lynis                       # Security auditing tool
+age                         # Modern file encryption
+tpm2-tools                  # TPM 2.0 management
+fwupd                       # Firmware update daemon
+
+# ── Shell & CLI ───────────────────────────────────────────────────────────────
+bash                        # Bourne Again Shell
+bash-completion             # Tab completion
+zsh                         # Z Shell (optional)
+vim                         # Vi Improved editor
+nano                        # Easy text editor
+neovim                      # Neovim editor
+tmux                        # Terminal multiplexer
+man-db                      # Manual pages
+info                        # GNU info pages
+less                        # Pager
+tree                        # Directory tree viewer
+file                        # File type identifier
+lsof                        # List open files
+strace                      # System call tracer
+ltrace                      # Library call tracer
+htop                        # Interactive process viewer
+btop                        # Resource monitor
+iotop                       # Disk I/O monitor
+nethogs                     # Per-process network usage
+sysstat                     # iostat, vmstat, sar
+lm-sensors                  # Hardware sensor readings
+fzf                         # Fuzzy finder
+bat                         # cat with syntax highlighting
+fd-find                     # Fast find replacement
+ripgrep                     # Fast grep replacement
+jq                          # JSON processor
+yq                          # YAML processor
+tldr                        # Simplified man pages
+mc                          # Midnight Commander TUI file manager
+ncdu                        # Disk usage analyzer (ncurses)
+glances                     # Comprehensive system monitor
+
+# ── Archives ─────────────────────────────────────────────────────────────────
+tar                         # Archive tool
+gzip                        # Gzip compression
+bzip2                       # Bzip2 compression
+xz-utils                    # XZ/LZMA compression
+zstd                        # Zstandard compression
+zip                         # ZIP archiver
+unzip                       # ZIP extractor
+p7zip-full                  # 7-Zip archiver
+
+# ── Development — C/C++ ───────────────────────────────────────────────────────
+gcc                         # GNU C compiler
+g++                         # GNU C++ compiler
+clang                       # LLVM C/C++ compiler
+gdb                         # GNU debugger
+lldb                        # LLVM debugger
+make                        # Build tool
+cmake                       # Cross-platform build system
+meson                       # Build system
+ninja-build                 # Fast build tool
+autoconf                    # Configure script generator
+automake                    # Makefile generator
+libtool                     # Shared library tool
+binutils                    # Binary utilities (ld, ar, nm, etc.)
+pkg-config                  # Library metadata tool
+valgrind                    # Memory error detector
+strace                      # System call tracer
+ccache                      # Compilation cache
+
+# ── Development — Python ─────────────────────────────────────────────────────
+python3                     # Python 3 interpreter
+python3-pip                 # Python package installer
+python3-venv                # Virtual environments
+python3-dev                 # Python development headers
+python3-wheel               # Python wheel support
+ipython3                    # Enhanced Python REPL
+
+# ── Development — Java ───────────────────────────────────────────────────────
+default-jdk                 # Java Development Kit (OpenJDK)
+maven                       # Java build tool
+gradle                      # Gradle build tool
+
+# ── Databases ────────────────────────────────────────────────────────────────
+sqlite3                     # SQLite database (always installed)
+postgresql                  # PostgreSQL server + client
+postgresql-client           # PostgreSQL CLI client
+mariadb-server              # MariaDB/MySQL server
+mariadb-client              # MariaDB CLI client
+redis-server                # Redis in-memory store
+redis-tools                 # Redis CLI
+
+# ── Containers ───────────────────────────────────────────────────────────────
+podman                      # Rootless container runtime
+buildah                     # Container image builder
+skopeo                      # Container image inspector
+
+# ── Docs & Web ────────────────────────────────────────────────────────────────
+pandoc                      # Document format converter
+texlive-base                # LaTeX typesetting (base)
+poppler-utils               # PDF tools (pdftotext, etc.)
+w3m                         # Terminal web browser
+lynx                        # Terminal web browser (alternative)
+neomutt                     # Terminal email client
+newsboat                    # Terminal RSS reader
+
+# ── Power & Hardware ─────────────────────────────────────────────────────────
+powertop                    # Power usage analyzer
+tlp                         # Battery optimization (laptops)
+tlp-rdw                     # TLP radio device wizard
+pciutils                    # lspci — PCI device info
+usbutils                    # lsusb — USB device info
+dmidecode                   # BIOS/hardware info
+hdparm                      # Hard disk parameters
+nvme-cli                    # NVMe drive management
+lshw                        # Hardware lister
+
+# ── Misc system tools ────────────────────────────────────────────────────────
+chrony                      # NTP time synchronization
+logrotate                   # Log rotation
+at                          # One-time task scheduler
+cronie                      # Cron daemon
+haveged                     # Entropy generator
+udisks2                     # Disk management daemon
+gvfs                        # Virtual filesystem
+locales                     # Locale generation
+tzdata                      # Timezone data
+ca-certificates             # TLS root certificates

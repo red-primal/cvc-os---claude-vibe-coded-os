@@ -1,0 +1,300 @@
+#!/bin/bash
+# CVC OS — Unified Package Manager
+# /usr/local/bin/cvc-pkg
+# Abstracts: apt, dnf, pacman, zypper
+
+set -euo pipefail
+
+R='\033[0;31m'; G='\033[0;32m'; Y='\033[1;33m'
+B='\033[0;34m'; W='\033[1;37m'; DIM='\033[2m'; N='\033[0m'
+
+_ok()   { echo -e "${G}[pkg]${N} $*"; }
+_info() { echo -e "${B}[pkg]${N} $*"; }
+_warn() { echo -e "${Y}[pkg]${N} $*"; }
+_err()  { echo -e "${R}[pkg] ERROR:${N} $*" >&2; exit 1; }
+
+# ── Detect package manager ────────────────────────────────────────────────────
+detect_pm() {
+  if   command -v apt-get >/dev/null 2>&1; then echo "apt"
+  elif command -v dnf     >/dev/null 2>&1; then echo "dnf"
+  elif command -v pacman  >/dev/null 2>&1; then echo "pacman"
+  elif command -v zypper  >/dev/null 2>&1; then echo "zypper"
+  elif command -v apk     >/dev/null 2>&1; then echo "apk"
+  else _err "No supported package manager found (apt/dnf/pacman/zypper/apk)"; fi
+}
+
+PM=$(detect_pm)
+
+# ── CVC meta-package groups ───────────────────────────────────────────────────
+# Maps cvc group names to actual package names per PM
+
+declare -A META_APT=(
+  ["dev-c"]="gcc g++ gdb make cmake meson ninja-build binutils pkg-config valgrind strace ccache"
+  ["dev-python"]="python3 python3-pip python3-venv python3-dev python3-wheel ipython3"
+  ["dev-java"]="default-jdk maven gradle"
+  ["dev-rust"]="__RUSTUP__"
+  ["dev-go"]="__GOLANG__"
+  ["dev-node"]="__NODEJS__"
+  ["dev-full"]="gcc g++ gdb make cmake python3 python3-pip python3-venv default-jdk maven git"
+  ["net"]="nmap tcpdump iperf3 mtr-tiny whois netcat-openbsd socat ethtool curl wget rsync rclone wireguard-tools"
+  ["sec"]="apparmor apparmor-utils fail2ban auditd lynis gnupg openssl cryptsetup tpm2-tools libpam-pwquality"
+  ["srv"]="nginx postgresql mariadb-server redis-server sqlite3"
+  ["monitor"]="htop btop iotop nethogs sysstat lm-sensors smartmontools lsof"
+  ["archive"]="zip unzip p7zip-full tar gzip bzip2 xz-utils zstd"
+  ["shell"]="bash zsh fish tmux fzf bat fd-find ripgrep tldr mc ranger neovim"
+  ["docs"]="pandoc texlive-base w3m lynx neomutt newsboat"
+  ["containers"]="podman buildah skopeo"
+  ["base"]="vim nano tmux git curl wget rsync bash-completion man-db net-tools iproute2 dnsutils lsof file tree jq unzip"
+)
+
+get_meta_packages() {
+  local group="$1"
+  case "$PM" in
+    apt) echo "${META_APT[$group]:-}" ;;
+    dnf)
+      case "$group" in
+        "dev-c")     echo "gcc gcc-c++ gdb make cmake meson ninja-build binutils valgrind strace ccache" ;;
+        "dev-python") echo "python3 python3-pip python3-devel" ;;
+        "net")       echo "nmap tcpdump iperf3 mtr whois ncat socat ethtool curl wget rsync wireguard-tools" ;;
+        "sec")       echo "apparmor fail2ban audit gnupg2 openssl cryptsetup" ;;
+        "base")      echo "vim nano tmux git curl wget rsync bash-completion man-db net-tools iproute lsof file tree jq unzip" ;;
+        *)           echo "" ;;
+      esac
+      ;;
+    pacman)
+      case "$group" in
+        "dev-c")     echo "gcc gdb make cmake meson ninja binutils valgrind strace ccache" ;;
+        "dev-python") echo "python python-pip" ;;
+        "net")       echo "nmap tcpdump iperf3 mtr whois openbsd-netcat socat ethtool curl wget rsync wireguard-tools" ;;
+        "base")      echo "vim nano tmux git curl wget rsync bash-completion man-db net-tools iproute2 lsof file tree jq unzip" ;;
+        *)           echo "" ;;
+      esac
+      ;;
+    *) echo "" ;;
+  esac
+}
+
+# ── Package manager commands ──────────────────────────────────────────────────
+pm_install() {
+  case "$PM" in
+    apt)    apt-get install -y "$@" ;;
+    dnf)    dnf install -y "$@" ;;
+    pacman) pacman -S --noconfirm "$@" ;;
+    zypper) zypper install -y "$@" ;;
+    apk)    apk add "$@" ;;
+  esac
+}
+
+pm_remove() {
+  case "$PM" in
+    apt)    apt-get remove -y "$@" && apt-get autoremove -y ;;
+    dnf)    dnf remove -y "$@" ;;
+    pacman) pacman -Rs --noconfirm "$@" ;;
+    zypper) zypper remove -y "$@" ;;
+    apk)    apk del "$@" ;;
+  esac
+}
+
+pm_search() {
+  case "$PM" in
+    apt)    apt-cache search "$@" | head -30 ;;
+    dnf)    dnf search "$@" | head -30 ;;
+    pacman) pacman -Ss "$@" | head -30 ;;
+    zypper) zypper search "$@" | head -30 ;;
+    apk)    apk search "$@" | head -30 ;;
+  esac
+}
+
+pm_update() {
+  case "$PM" in
+    apt)    apt-get update -qq && apt-get upgrade -y ;;
+    dnf)    dnf upgrade -y ;;
+    pacman) pacman -Syu --noconfirm ;;
+    zypper) zypper update -y ;;
+    apk)    apk update && apk upgrade ;;
+  esac
+}
+
+pm_list_installed() {
+  case "$PM" in
+    apt)    dpkg -l | grep '^ii' | awk '{print $2, $3}' ;;
+    dnf)    dnf list installed ;;
+    pacman) pacman -Q ;;
+    zypper) zypper packages --installed-only ;;
+    apk)    apk info ;;
+  esac
+}
+
+pm_info() {
+  case "$PM" in
+    apt)    apt-cache show "$@" 2>/dev/null | head -20 || dpkg -s "$@" 2>/dev/null ;;
+    dnf)    dnf info "$@" ;;
+    pacman) pacman -Si "$@" 2>/dev/null || pacman -Qi "$@" ;;
+    zypper) zypper info "$@" ;;
+    apk)    apk info "$@" ;;
+  esac
+}
+
+pm_is_installed() {
+  case "$PM" in
+    apt)    dpkg -l "$1" 2>/dev/null | grep -q '^ii' ;;
+    dnf)    rpm -q "$1" >/dev/null 2>&1 ;;
+    pacman) pacman -Q "$1" >/dev/null 2>&1 ;;
+    zypper) rpm -q "$1" >/dev/null 2>&1 ;;
+    apk)    apk info -e "$1" >/dev/null 2>&1 ;;
+  esac
+}
+
+# ── Special installers ────────────────────────────────────────────────────────
+install_rustup() {
+  if command -v rustup >/dev/null 2>&1; then
+    _ok "Rust already installed: $(rustc --version)"
+    return 0
+  fi
+  _info "Installing Rust via rustup..."
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet
+  _ok "Rust installed. Run: source \$HOME/.cargo/env"
+}
+
+install_golang() {
+  if command -v go >/dev/null 2>&1; then
+    _ok "Go already installed: $(go version)"
+    return 0
+  fi
+  local arch="amd64"
+  [ "$(uname -m)" = "aarch64" ] && arch="arm64"
+  # Find latest stable Go version
+  local latest
+  latest=$(curl -fsSL https://go.dev/VERSION?m=text 2>/dev/null | head -1 | tr -d '[:space:]' || echo "go1.22.0")
+  local tarball="${latest}.linux-${arch}.tar.gz"
+  _info "Installing ${latest}..."
+  curl -fsSL "https://go.dev/dl/${tarball}" -o "/tmp/${tarball}"
+  rm -rf /usr/local/go
+  tar -C /usr/local -xzf "/tmp/${tarball}"
+  rm "/tmp/${tarball}"
+  ln -sf /usr/local/go/bin/go /usr/local/bin/go 2>/dev/null || true
+  ln -sf /usr/local/go/bin/gofmt /usr/local/bin/gofmt 2>/dev/null || true
+  _ok "Go installed: $(go version)"
+}
+
+install_nodejs() {
+  if command -v node >/dev/null 2>&1; then
+    _ok "Node.js already installed: $(node --version)"
+    return 0
+  fi
+  _info "Installing Node.js LTS..."
+  if [ "$PM" = "apt" ]; then
+    curl -fsSL https://deb.nodesource.com/setup_lts.x | bash -
+    apt-get install -y nodejs
+  elif [ "$PM" = "dnf" ]; then
+    dnf module install -y nodejs:lts
+  elif [ "$PM" = "pacman" ]; then
+    pacman -S --noconfirm nodejs npm
+  fi
+  _ok "Node.js installed: $(node --version)"
+}
+
+# ── Main install handler ──────────────────────────────────────────────────────
+do_install() {
+  [ $# -eq 0 ] && _err "Usage: cvc install <package|group>"
+  [ "$EUID" -ne 0 ] && _err "Package installation requires root. Use: sudo cvc install $*"
+
+  for pkg in "$@"; do
+    # Check meta-group first
+    local meta_pkgs
+    meta_pkgs=$(get_meta_packages "$pkg")
+    if [ -n "$meta_pkgs" ]; then
+      _info "Installing CVC meta-group '${pkg}'..."
+      local real_pkgs=()
+      local special=()
+      for p in $meta_pkgs; do
+        case "$p" in
+          __RUSTUP__)  special+=(rust) ;;
+          __GOLANG__)  special+=(go) ;;
+          __NODEJS__)  special+=(node) ;;
+          *)           real_pkgs+=("$p") ;;
+        esac
+      done
+      [ "${#real_pkgs[@]}" -gt 0 ] && pm_install "${real_pkgs[@]}"
+      for s in "${special[@]}"; do
+        case "$s" in
+          rust) install_rustup ;;
+          go)   install_golang ;;
+          node) install_nodejs ;;
+        esac
+      done
+      _ok "Meta-group '${pkg}' installed."
+      continue
+    fi
+
+    # Special names
+    case "$pkg" in
+      rust|rustup)       install_rustup;  continue ;;
+      go|golang)         install_golang;  continue ;;
+      node|nodejs)       install_nodejs;  continue ;;
+      python|python3)    pm_install python3 python3-pip python3-venv; continue ;;
+      java|jdk|openjdk)
+        case "$PM" in
+          apt) pm_install default-jdk ;;
+          dnf) pm_install java-21-openjdk-devel ;;
+          pacman) pm_install jdk-openjdk ;;
+        esac
+        continue ;;
+    esac
+
+    # Regular package
+    _info "Installing: $pkg"
+    pm_install "$pkg" && _ok "Installed: $pkg" || _err "Failed to install: $pkg"
+  done
+}
+
+# ── Help ──────────────────────────────────────────────────────────────────────
+_help() {
+  echo -e ""
+  echo -e "  ${W}cvc-pkg${N} — Package manager (using: ${B}${PM}${N})"
+  echo -e ""
+  echo -e "  ${W}Usage:${N} cvc <install|remove|search|info|list> [package]"
+  echo -e "        cvc-pkg <install|remove|search|info|list> [package]"
+  echo -e ""
+  echo -e "  ${W}CVC meta-groups${N} (install many tools at once):"
+  echo -e "    ${B}base${N}        Core CLI utilities"
+  echo -e "    ${B}dev-c${N}       C/C++ compiler, debugger, build tools"
+  echo -e "    ${B}dev-python${N}  Python 3 + pip + venv"
+  echo -e "    ${B}dev-java${N}    OpenJDK + Maven + Gradle"
+  echo -e "    ${B}dev-rust${N}    Rust via rustup"
+  echo -e "    ${B}dev-go${N}      Go toolchain (latest)"
+  echo -e "    ${B}dev-node${N}    Node.js LTS + npm"
+  echo -e "    ${B}dev-full${N}    All languages"
+  echo -e "    ${B}net${N}         Network diagnostic tools"
+  echo -e "    ${B}sec${N}         Security tools (AppArmor, fail2ban, etc.)"
+  echo -e "    ${B}srv${N}         Server software (nginx, postgres, redis)"
+  echo -e "    ${B}monitor${N}     Monitoring tools (btop, iotop, etc.)"
+  echo -e "    ${B}shell${N}       Enhanced shell tools (fzf, bat, ripgrep, etc.)"
+  echo -e "    ${B}containers${N}  Podman, buildah, skopeo"
+  echo -e ""
+  echo -e "  ${W}Examples:${N}"
+  echo -e "    cvc install dev-c"
+  echo -e "    cvc install python3"
+  echo -e "    cvc install rust"
+  echo -e "    cvc remove nginx"
+  echo -e "    cvc search database"
+  echo -e ""
+}
+
+# ── Entry point ───────────────────────────────────────────────────────────────
+case "${1:-help}" in
+  install|i)   shift; do_install "$@" ;;
+  remove|rm)   shift; [ "$EUID" -ne 0 ] && _err "Requires root"; pm_remove "$@" ;;
+  search|s)    shift; pm_search "$@" ;;
+  update)      [ "$EUID" -ne 0 ] && _err "Requires root"; pm_update ;;
+  list)        pm_list_installed | less ;;
+  info)        shift; pm_info "$@" ;;
+  groups)
+    echo -e "\n${W}Available CVC meta-groups:${N}"
+    for k in "${!META_APT[@]}"; do
+      echo -e "  ${B}${k}${N}: ${META_APT[$k]}"
+    done | sort
+    ;;
+  help|-h|--help) _help ;;
+  *)           _err "Unknown command: $1. Run: cvc-pkg help" ;;
+esac

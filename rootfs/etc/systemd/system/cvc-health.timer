@@ -1,0 +1,11 @@
+[Unit]
+Description=CVC OS Weekly Health Check Timer
+Requires=cvc-health.service
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
